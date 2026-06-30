@@ -25,6 +25,7 @@ class Database {
         email TEXT UNIQUE NOT NULL,
         mot_de_passe TEXT NOT NULL,
         email_verifie BOOLEAN DEFAULT 0,
+        role TEXT DEFAULT 'user',
         email_verification_token TEXT,
         email_verification_expires DATETIME,
         reset_password_token TEXT,
@@ -48,8 +49,32 @@ class Database {
 
     this.db.serialize(() => {
       this.db.run(createUsersTable, (err) => {
-        if (err) console.error('Error creating users table:', err);
-        else console.log('Users table ready');
+        if (err) {
+          console.error('Error creating users table:', err);
+        } else {
+          console.log('Users table ready');
+          // Ensure legacy databases get the `role` column if missing
+          this.db.all("PRAGMA table_info('users')", (pragErr, rows) => {
+            if (pragErr) {
+              console.error('Error checking users table schema:', pragErr);
+              return;
+            }
+            const hasRole = rows.some((col) => col.name === 'role');
+            if (!hasRole) {
+              this.db.run("ALTER TABLE users ADD COLUMN role TEXT DEFAULT 'user'", (alterErr) => {
+                if (alterErr) {
+                  console.error('Error adding role column to users table:', alterErr);
+                } else {
+                  console.log('Added missing role column to users table');
+                  // Ensure existing rows have a non-null role value
+                  this.db.run("UPDATE users SET role = 'user' WHERE role IS NULL", (updateErr) => {
+                    if (updateErr) console.error('Error updating existing users role values:', updateErr);
+                  });
+                }
+              });
+            }
+          });
+        }
       });
 
     this.db.run(createResetCodesTable, (err) => {
@@ -92,8 +117,8 @@ class Database {
     const adminName = 'AVOTRA';
 
     const query = `
-      INSERT OR IGNORE INTO users (nom, email, mot_de_passe, email_verifie)
-      VALUES (?, ?, ?, 1)
+      INSERT OR IGNORE INTO users (nom, email, mot_de_passe, email_verifie, role)
+      VALUES (?, ?, ?, 1, 'super_admin')
     `;
 
     this.db.run(query, [adminName, adminEmail, adminPassword], function(err) {
@@ -110,8 +135,8 @@ class Database {
     return new Promise((resolve, reject) => {
       const hashedPassword = bcrypt.hashSync(mot_de_passe, 10);
       const query = `
-        INSERT INTO users (nom, email, mot_de_passe, email_verifie)
-        VALUES (?, ?, ?, 0)
+        INSERT INTO users (nom, email, mot_de_passe, email_verifie, role)
+        VALUES (?, ?, ?, 0, 'user')
       `;
       this.db.run(query, [nom, email, hashedPassword], function(err) {
         if (err) {

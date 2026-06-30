@@ -36,6 +36,185 @@ class WeatherService {
     return _locationQueryMap[location] ?? location;
   }
 
+  static const Map<String, Map<String, dynamic>> _demoRegionWeather = {
+    'Analamanga': {
+      'temp': 24.0,
+      'humidity': 68,
+      'wind': 3.2,
+      'pressure': 1012,
+      'desc': 'partiellement nuageux',
+      'icon': '02d',
+    },
+    'Vakinankaratra': {
+      'temp': 22.0,
+      'humidity': 70,
+      'wind': 2.9,
+      'pressure': 1013,
+      'desc': 'nuageux',
+      'icon': '03d',
+    },
+    'Alaotra-Mangoro': {
+      'temp': 26.0,
+      'humidity': 85,
+      'wind': 3.7,
+      'pressure': 1009,
+      'desc': 'légères pluies',
+      'icon': '10d',
+    },
+    'Atsinanana': {
+      'temp': 29.0,
+      'humidity': 92,
+      'wind': 4.1,
+      'pressure': 1008,
+      'desc': 'pluie tropicale',
+      'icon': '09d',
+    },
+    'Atsimo-Andrefana': {
+      'temp': 32.0,
+      'humidity': 40,
+      'wind': 5.0,
+      'pressure': 1015,
+      'desc': 'très ensoleillé',
+      'icon': '01d',
+    },
+    'Anosy': {
+      'temp': 28.0,
+      'humidity': 60,
+      'wind': 4.3,
+      'pressure': 1010,
+      'desc': 'partiellement nuageux',
+      'icon': '02d',
+    },
+    'Atsimo-Atsinanana': {
+      'temp': 27.0,
+      'humidity': 78,
+      'wind': 3.9,
+      'pressure': 1011,
+      'desc': 'humide',
+      'icon': '10d',
+    },
+    'Menabe': {
+      'temp': 30.0,
+      'humidity': 65,
+      'wind': 4.2,
+      'pressure': 1014,
+      'desc': 'ensoleillé',
+      'icon': '01d',
+    },
+    'Bongolava': {
+      'temp': 23.0,
+      'humidity': 66,
+      'wind': 3.1,
+      'pressure': 1013,
+      'desc': 'nuageux',
+      'icon': '03d',
+    },
+    'Itasy': {
+      'temp': 21.0,
+      'humidity': 78,
+      'wind': 2.5,
+      'pressure': 1015,
+      'desc': 'pluie légère',
+      'icon': '10d',
+    },
+    'Boeny': {
+      'temp': 31.0,
+      'humidity': 58,
+      'wind': 4.6,
+      'pressure': 1014,
+      'desc': 'ensoleillé',
+      'icon': '01d',
+    },
+    'Sava': {
+      'temp': 30.0,
+      'humidity': 88,
+      'wind': 4.7,
+      'pressure': 1009,
+      'desc': 'orages possibles',
+      'icon': '11d',
+    },
+    'Diana': {
+      'temp': 28.0,
+      'humidity': 72,
+      'wind': 4.0,
+      'pressure': 1011,
+      'desc': 'partiellement nuageux',
+      'icon': '02d',
+    },
+    'Vatovavy': {
+      'temp': 26.0,
+      'humidity': 82,
+      'wind': 3.8,
+      'pressure': 1010,
+      'desc': 'pluie modérée',
+      'icon': '10d',
+    },
+    'Haute Matsiatra': {
+      'temp': 20.0,
+      'humidity': 74,
+      'wind': 2.7,
+      'pressure': 1016,
+      'desc': 'frais et nuageux',
+      'icon': '03d',
+    },
+    'Sofia': {
+      'temp': 22.0,
+      'humidity': 76,
+      'wind': 2.8,
+      'pressure': 1014,
+      'desc': 'pluie légère',
+      'icon': '10d',
+    },
+    'Androy': {
+      'temp': 33.0,
+      'humidity': 34,
+      'wind': 5.2,
+      'pressure': 1016,
+      'desc': 'très chaud et sec',
+      'icon': '01d',
+    },
+    'Ihorombe': {
+      'temp': 29.0,
+      'humidity': 45,
+      'wind': 4.0,
+      'pressure': 1015,
+      'desc': 'sec et venteux',
+      'icon': '02d',
+    },
+    'Melaky': {
+      'temp': 31.0,
+      'humidity': 50,
+      'wind': 4.8,
+      'pressure': 1015,
+      'desc': 'ensoleillé',
+      'icon': '01d',
+    },
+    'Betsiboka': {
+      'temp': 25.0,
+      'humidity': 75,
+      'wind': 3.2,
+      'pressure': 1012,
+      'desc': 'nuageux',
+      'icon': '03d',
+    },
+    'Analanjirofo': {
+      'temp': 27.0,
+      'humidity': 88,
+      'wind': 4.4,
+      'pressure': 1010,
+      'desc': 'pluie tropicale',
+      'icon': '09d',
+    },
+    'Amoron\'i Mania': {
+      'temp': 23.0,
+      'humidity': 70,
+      'wind': 3.0,
+      'pressure': 1014,
+      'desc': 'frais',
+      'icon': '03d',
+    },
+  };
+
   /// Vérifie si la clé API est configurée
   bool get isApiKeyConfigured => _apiKey != 'YOUR_OPENWEATHERMAP_API_KEY';
 
@@ -71,7 +250,7 @@ class WeatherService {
   Future<List<ForecastData>?> get7DayForecast(String location) async {
     // Si la clé API n'est pas configurée, utiliser les données de démo
     if (!isApiKeyConfigured) {
-      return _getDemoForecast();
+      return _getDemoForecast(location);
     }
 
     try {
@@ -321,56 +500,64 @@ class WeatherService {
   /// Génère des données de démo pour la météo actuelle
   WeatherData _getDemoCurrentWeather(String location) {
     final now = DateTime.now();
+    final region =
+        _demoRegionWeather[location] ??
+        _demoRegionWeather[normalizeLocation(location)] ??
+        _demoRegionWeather['Analamanga']!;
     return WeatherData(
-      temperature: 24.5,
-      feelsLike: 26.0,
-      humidity: 65,
-      windSpeed: 3.3,
-      pressure: 1013,
+      temperature: region['temp'] as double,
+      feelsLike: (region['temp'] as double) + 1.5,
+      humidity: region['humidity'] as int,
+      windSpeed: region['wind'] as double,
+      pressure: region['pressure'] as int,
       visibility: 10,
-      description: 'partiellement nuageux',
-      icon: '02d',
+      description: region['desc'] as String,
+      icon: region['icon'] as String,
       dateTime: now,
       location: location,
     );
   }
 
   /// Génère des données de démo pour les prévisions sur 7 jours
-  List<ForecastData> _getDemoForecast() {
+  List<ForecastData> _getDemoForecast(String location) {
     final now = DateTime.now();
-    final List<ForecastData> forecasts = [];
+    final region =
+        _demoRegionWeather[location] ??
+        _demoRegionWeather[normalizeLocation(location)] ??
+        _demoRegionWeather['Analamanga']!;
 
-    final descriptions = [
+    final baseTemp = (region['temp'] as double) - 1.0;
+    final baseHumidity = region['humidity'] as int;
+    final baseWind = region['wind'] as double;
+    final dailyIcons = ['01d', '02d', '03d', '10d', '11d', '02d', '01d'];
+    final dailyDescriptions = [
       'ensoleillé',
       'partiellement nuageux',
       'nuageux',
       'légères pluies',
-      'ensoleillé',
+      'orages',
       'partiellement nuageux',
       'ensoleillé',
     ];
 
-    final icons = ['01d', '02d', '03d', '10d', '01d', '02d', '01d'];
-
-    for (int i = 0; i < 7; i++) {
-      final date = now.add(Duration(days: i));
-      final baseTemp = 22.0 + (i % 3);
-
-      forecasts.add(
-        ForecastData(
-          dateTime: DateTime(date.year, date.month, date.day, 12),
-          temperature: baseTemp,
-          tempMin: baseTemp - 3,
-          tempMax: baseTemp + 4,
-          humidity: 60 + (i % 20),
-          windSpeed: 2.5 + (i % 3),
-          description: descriptions[i],
-          icon: icons[i],
-          precipitationProbability: i == 3 ? 60 : (i % 2) * 20,
-        ),
+    return List.generate(7, (index) {
+      final date = now.add(Duration(days: index));
+      final temp = baseTemp + (index % 4);
+      final humidity = baseHumidity + (index % 15) - 5;
+      final windSpeed = baseWind + (index % 3) * 0.5;
+      final icon = dailyIcons[index % dailyIcons.length];
+      final description = dailyDescriptions[index % dailyDescriptions.length];
+      return ForecastData(
+        dateTime: DateTime(date.year, date.month, date.day, 12),
+        temperature: temp,
+        tempMin: temp - 3,
+        tempMax: temp + 4,
+        humidity: humidity.clamp(20, 100),
+        windSpeed: windSpeed,
+        description: description,
+        icon: icon,
+        precipitationProbability: index == 3 ? 60 : (index % 3) * 20,
       );
-    }
-
-    return forecasts;
+    });
   }
 }

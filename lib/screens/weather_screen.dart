@@ -33,30 +33,18 @@ class _WeatherScreenState extends State<WeatherScreen> {
     final location = prefs.getString('location') ?? 'Antsirabe';
     final weatherService = WeatherService();
     final weather = await weatherService.getCurrentWeather(location);
+    final forecast = await weatherService.get7DayForecast(location);
     if (!mounted) return;
     setState(() {
       _weather = weather;
-      _forecast = _buildDemoForecast();
+      _forecast = forecast ?? [];
       _isLoading = false;
     });
   }
 
-  List<ForecastData> _buildDemoForecast() {
-    final now = DateTime.now();
-    return List.generate(7, (index) {
-      final date = now.add(Duration(days: index));
-      return ForecastData(
-        dateTime: date,
-        temperature: 22 + index % 4,
-        tempMin: 18 + index % 3,
-        tempMax: 26 + index % 3,
-        humidity: 55 + index * 2,
-        windSpeed: 3 + (index % 3),
-        description: index % 3 == 0 ? 'ensoleillé' : 'partiellement nuageux',
-        icon: index % 3 == 0 ? '01d' : '02d',
-        precipitationProbability: index % 4 * 5,
-      );
-    });
+  String _weekdayCode(DateTime dateTime) {
+    const weekdayCodes = ['lu', 'ma', 'me', 'je', 've', 'sa', 'di'];
+    return weekdayCodes[dateTime.weekday - 1];
   }
 
   String _translateWeather(
@@ -288,59 +276,6 @@ class _WeatherScreenState extends State<WeatherScreen> {
   }
 
   Widget _buildDailySection(LanguageService languageService) {
-    final monday = DateTime.now().add(const Duration(days: 1));
-    final days = [
-      _buildDayTile(languageService, 'lu', monday, 23, 20, '01d'),
-      _buildDayTile(
-        languageService,
-        'ma',
-        monday.add(const Duration(days: 1)),
-        24,
-        21,
-        '02d',
-      ),
-      _buildDayTile(
-        languageService,
-        'me',
-        monday.add(const Duration(days: 2)),
-        22,
-        19,
-        '01d',
-      ),
-      _buildDayTile(
-        languageService,
-        'je',
-        monday.add(const Duration(days: 3)),
-        25,
-        20,
-        '02d',
-      ),
-      _buildDayTile(
-        languageService,
-        've',
-        monday.add(const Duration(days: 4)),
-        23,
-        19,
-        '01d',
-      ),
-      _buildDayTile(
-        languageService,
-        'sa',
-        monday.add(const Duration(days: 5)),
-        24,
-        20,
-        '02d',
-      ),
-      _buildDayTile(
-        languageService,
-        'di',
-        monday.add(const Duration(days: 6)),
-        22,
-        18,
-        '01d',
-      ),
-    ];
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -353,7 +288,15 @@ class _WeatherScreenState extends State<WeatherScreen> {
           ),
         ),
         const SizedBox(height: 10),
-        Column(children: days),
+        Column(
+          children: _forecast.map((forecast) {
+            return _buildDayTile(
+              languageService,
+              _weekdayCode(forecast.dateTime),
+              forecast,
+            );
+          }).toList(),
+        ),
       ],
     );
   }
@@ -361,10 +304,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
   Widget _buildDayTile(
     LanguageService languageService,
     String dayCode,
-    DateTime date,
-    int max,
-    int min,
-    String icon,
+    ForecastData forecast,
   ) {
     final label = languageService.getText(dayCode);
     return Container(
@@ -390,12 +330,12 @@ class _WeatherScreenState extends State<WeatherScreen> {
           ),
           const SizedBox(width: 10),
           Text(
-            WeatherService.getWeatherIcon(icon),
+            WeatherService.getWeatherIcon(forecast.icon),
             style: const TextStyle(fontSize: 18),
           ),
           const Spacer(),
           Text(
-            '$min°',
+            '${forecast.tempMin.toStringAsFixed(0)}°',
             style: const TextStyle(
               color: AppColors.textSecondary,
               fontSize: 13,
@@ -404,7 +344,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
           ),
           const SizedBox(width: 10),
           Text(
-            '$max°',
+            '${forecast.tempMax.toStringAsFixed(0)}°',
             style: const TextStyle(
               color: AppColors.textPrimary,
               fontSize: 13,

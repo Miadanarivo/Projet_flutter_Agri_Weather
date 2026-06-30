@@ -31,7 +31,7 @@ class _AdminStatsScreenState extends State<AdminStatsScreen> {
   Future<void> _loadStats() async {
     setState(() => _isLoading = true);
     try {
-      final stats = await AdminService.getStats();
+      final stats = await AdminService.getStats(widget.token);
       setState(() {
         _stats = stats;
         _isLoading = false;

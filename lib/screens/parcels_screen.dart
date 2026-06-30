@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
@@ -51,8 +51,8 @@ class _ParcelsScreenState extends State<ParcelsScreen> {
         .where((parcel) => parcel.latitude != null && parcel.longitude != null)
         .map<Marker>(
           (parcel) => Marker(
-            width: 38,
-            height: 38,
+            width: 40,
+            height: 40,
             point: LatLng(parcel.latitude!, parcel.longitude!),
             child: GestureDetector(
               onTap: () => _showParcelInfo(parcel),
@@ -84,13 +84,24 @@ class _ParcelsScreenState extends State<ParcelsScreen> {
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
             ),
             const SizedBox(height: 12),
-            Text('Culture: ${parcel.cropType}'),
-            const SizedBox(height: 6),
-            Text('Superficie: ${parcel.area.toStringAsFixed(1)} ha'),
+            Row(
+              children: [
+                const Icon(Icons.agriculture, size: 18, color: AppColors.textSecondary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Culture : ${parcel.cropType}',
+                    style: const TextStyle(color: AppColors.textSecondary),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text('Superficie : ${parcel.area.toStringAsFixed(1)} ha'),
             if (parcel.latitude != null && parcel.longitude != null) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Text(
-                'GPS: ${parcel.latitude!.toStringAsFixed(5)}, ${parcel.longitude!.toStringAsFixed(5)}',
+                'GPS : ${parcel.latitude!.toStringAsFixed(5)}, ${parcel.longitude!.toStringAsFixed(5)}',
               ),
             ],
             const SizedBox(height: 18),
@@ -125,161 +136,349 @@ class _ParcelsScreenState extends State<ParcelsScreen> {
     final languageService = Provider.of<LanguageService>(context);
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(child: _buildTopBar(languageService)),
-          SliverPadding(
-            padding: const EdgeInsets.all(16),
-            sliver: SliverList(
-              delegate: SliverChildListDelegate([
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            languageService.getText('parcelles'),
-                            style: const TextStyle(
-                              color: AppColors.textPrimary,
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Gérez vos parcelles agricoles',
-                            style: TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    ElevatedButton.icon(
-                      onPressed: () async {
-                        final result = await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const AddParcelScreen(),
-                          ),
-                        );
-                        if (result == true) {
-                          _loadParcels();
-                        }
-                      },
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text('Ajouter'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.parcelles,
-                        foregroundColor: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                if (_parcels.isNotEmpty) _buildMapPreview(),
-                if (_parcels.isNotEmpty) const SizedBox(height: 20),
-                if (_isLoading)
-                  const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(32),
-                      child: CircularProgressIndicator(),
-                    ),
-                  )
-                else if (_parcels.isEmpty)
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: Text(
-                        'Aucune parcelle disponible',
-                        style: TextStyle(color: AppColors.textSecondary),
-                      ),
-                    ),
-                  )
-                else
-                  ..._parcels.map((parcel) => _buildParcelCard(parcel)),
-              ]),
+      body: SafeArea(
+        child: Column(
+          children: [
+            _buildTopBar(languageService),
+            Expanded(
+              child: _isLoading ? const Center(child: CircularProgressIndicator()) : _buildParcelContent(),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
       bottomNavigationBar: _buildBottomNavBar(languageService),
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: AppColors.parcelles,
+        onPressed: () async {
+          final result = await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const AddParcelScreen()),
+          );
+          if (result == true) _loadParcels();
+        },
+        child: const Icon(Icons.add_rounded, size: 28),
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
     );
   }
 
   Widget _buildTopBar(LanguageService languageService) {
-    return SafeArea(
-      child: Container(
-        height: 56,
-        color: AppColors.surface,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: Row(
-          children: [
-            IconButton(
-              icon: const Icon(Icons.arrow_back_ios_new_rounded),
-              color: AppColors.primaryDark,
-              onPressed: () => Navigator.maybePop(context),
-            ),
-            Expanded(
-              child: Text(
-                languageService.getText('parcelles'),
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: AppColors.primaryDark,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                ),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      color: AppColors.surface,
+      child: Row(
+        children: [
+          IconButton(
+            icon: const Icon(Icons.arrow_back_ios_new_rounded),
+            color: AppColors.primaryDark,
+            onPressed: () => Navigator.maybePop(context),
+          ),
+          Expanded(
+            child: Text(
+              'Mes Parcelles',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+                color: AppColors.primaryDark,
               ),
             ),
-            const SizedBox(width: 36),
+          ),
+          IconButton(
+            icon: const Icon(Icons.add_rounded),
+            color: AppColors.primaryDark,
+            onPressed: () async {
+              final result = await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AddParcelScreen()),
+              );
+              if (result == true) _loadParcels();
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.notifications_none_rounded),
+            color: AppColors.primaryDark,
+            onPressed: () {},
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildParcelContent() {
+    return SingleChildScrollView(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Column(
+          children: [
+            _buildMapCard(),
+            const SizedBox(height: 18),
+            ..._parcels.map(_buildParcelCard).toList(),
+            const SizedBox(height: 90),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildMapPreview() {
+  Widget _buildMapCard() {
     final initialCenter = _parcelMarkers.isNotEmpty
         ? _parcelMarkers.first.point
-        : const LatLng(46.603354, 1.888334);
+        : const LatLng(46.869107, -18.766947);
 
     return Container(
-      height: 170,
+      height: 320,
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(28),
         border: Border.all(color: AppColors.border.withValues(alpha: 0.4)),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: FlutterMap(
-          options: MapOptions(
-            center: initialCenter,
-            zoom: 12,
-            interactiveFlags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
           ),
-          children: [
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.example.agriweather',
+        ],
+      ),
+      clipBehavior: Clip.hardEdge,
+      child: Stack(
+        children: [
+          FlutterMap(
+            options: MapOptions(
+              center: initialCenter,
+              zoom: 9,
+              interactiveFlags: InteractiveFlag.drag | InteractiveFlag.pinchZoom,
             ),
-            if (_parcelMarkers.isNotEmpty) MarkerLayer(markers: _parcelMarkers),
-          ],
+            children: [
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.example.agriweather',
+              ),
+              if (_parcelMarkers.isNotEmpty) MarkerLayer(markers: _parcelMarkers),
+            ],
+          ),
+          Positioned(
+            top: 14,
+            right: 14,
+            child: Column(
+              children: [
+                _buildMapActionButton(Icons.layers),
+                const SizedBox(height: 12),
+                _buildMapActionButton(Icons.my_location),
+                const SizedBox(height: 12),
+                _buildMapActionButton(Icons.settings_outlined),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMapActionButton(IconData icon) {
+    return Material(
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      elevation: 4,
+      child: InkWell(
+        onTap: () {},
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          width: 46,
+          height: 46,
+          alignment: Alignment.center,
+          child: Icon(icon, color: AppColors.primaryDark, size: 22),
         ),
       ),
     );
+  }
+
+  Widget _buildParcelCard(Parcel parcel) {
+    final info = _buildParcelCardInfo(parcel);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.4)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 18,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: InkWell(
+        onTap: () async {
+          final result = await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => AddParcelScreen(parcel: parcel)),
+          );
+          if (result == true) _loadParcels();
+        },
+        borderRadius: BorderRadius.circular(22),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: info.dotColor.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(info.icon, color: info.dotColor, size: 22),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          parcel.name,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            const Icon(Icons.agriculture, size: 14, color: AppColors.textSecondary),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Culture : ${parcel.cropType}',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: info.statusColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(
+                      info.statusLabel,
+                      style: TextStyle(
+                        color: info.statusColor,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const Divider(height: 1),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'SUPERFICIE',
+                          style: TextStyle(
+                            fontSize: 12,
+                            letterSpacing: 0.8,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '${parcel.area.toStringAsFixed(1)} Ha',
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          info.rightLabel,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            letterSpacing: 0.8,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          info.rightValue,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: info.rightColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  _ParcelCardInfo _buildParcelCardInfo(Parcel parcel) {
+    switch (parcel.status.toLowerCase()) {
+      case 'fallow':
+        return _ParcelCardInfo(
+          icon: Icons.warning_amber_rounded,
+          dotColor: AppColors.alertes,
+          statusLabel: 'ATTENTION',
+          statusColor: AppColors.alertes,
+          rightLabel: 'ALERTE',
+          rightValue: 'Stress Hydrique',
+          rightColor: AppColors.alertes,
+        );
+      case 'harvested':
+        return _ParcelCardInfo(
+          icon: Icons.check_circle_outline,
+          dotColor: AppColors.info,
+          statusLabel: 'STABLE',
+          statusColor: AppColors.info,
+          rightLabel: 'HUMIDITÉ',
+          rightValue: '82%',
+          rightColor: AppColors.info,
+        );
+      default:
+        return _ParcelCardInfo(
+          icon: Icons.grass_rounded,
+          dotColor: AppColors.parcelles,
+          statusLabel: 'BON',
+          statusColor: AppColors.success,
+          rightLabel: 'DERNIÈRE PLUIE',
+          rightValue: 'Hier, 12mm',
+          rightColor: AppColors.success,
+        );
+    }
   }
 
   Widget _buildBottomNavBar(LanguageService languageService) {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        border: Border(
-          top: BorderSide(color: AppColors.border.withValues(alpha: 0.7)),
-        ),
+        border: Border(top: BorderSide(color: AppColors.border.withValues(alpha: 0.7))),
       ),
       child: SafeArea(
         child: Padding(
@@ -344,176 +543,6 @@ class _ParcelsScreenState extends State<ParcelsScreen> {
     );
   }
 
-  Widget _buildParcelCard(Parcel parcel) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.4)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: InkWell(
-        onTap: () async {
-          final result = await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => AddParcelScreen(parcel: parcel)),
-          );
-          if (result == true) {
-            _loadParcels();
-          }
-        },
-        borderRadius: BorderRadius.circular(18),
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: AppColors.parcelles.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Icon(
-                      Icons.landscape,
-                      color: AppColors.parcelles,
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          parcel.name,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          parcel.cropType,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.success.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      _parcelStatusLabel(parcel.status),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.success,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _buildParcelStat(
-                    icon: Icons.square_foot,
-                    label: 'Superficie',
-                    value: '${parcel.area.toStringAsFixed(1)} ha',
-                  ),
-                  _buildParcelStat(
-                    icon: Icons.water_drop,
-                    label: 'Dernière pluie',
-                    value: 'Hier, 12mm',
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildParcelStat({
-    required IconData icon,
-    required String label,
-    required String value,
-  }) {
-    return Expanded(
-      child: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 18, color: AppColors.textSecondary),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  value,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _parcelStatusLabel(String status) {
-    switch (status.toLowerCase()) {
-      case 'fallow':
-        return 'Repos';
-      case 'harvested':
-        return 'Récolté';
-      default:
-        return 'Bon';
-    }
-  }
-
   Widget _buildNavItem(
     IconData icon,
     String label,
@@ -550,4 +579,24 @@ class _ParcelsScreenState extends State<ParcelsScreen> {
       ),
     );
   }
+}
+
+class _ParcelCardInfo {
+  final IconData icon;
+  final Color dotColor;
+  final String statusLabel;
+  final Color statusColor;
+  final String rightLabel;
+  final String rightValue;
+  final Color rightColor;
+
+  _ParcelCardInfo({
+    required this.icon,
+    required this.dotColor,
+    required this.statusLabel,
+    required this.statusColor,
+    required this.rightLabel,
+    required this.rightValue,
+    required this.rightColor,
+  });
 }

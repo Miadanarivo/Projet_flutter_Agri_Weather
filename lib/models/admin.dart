@@ -68,6 +68,8 @@ class Admin {
 
 class AdminStats {
   final int totalUsers;
+  final int totalAdmins;
+  final int pendingRequests;
   final int totalParcels;
   final int totalAlerts;
   final int activeAlerts;
@@ -80,6 +82,8 @@ class AdminStats {
 
   AdminStats({
     required this.totalUsers,
+    required this.totalAdmins,
+    required this.pendingRequests,
     required this.totalParcels,
     required this.totalAlerts,
     required this.activeAlerts,
@@ -94,6 +98,8 @@ class AdminStats {
   factory AdminStats.fromJson(Map<String, dynamic> json) {
     return AdminStats(
       totalUsers: json['totalUsers'] as int? ?? 0,
+      totalAdmins: json['totalAdmins'] as int? ?? 0,
+      pendingRequests: json['pendingRequests'] as int? ?? 0,
       totalParcels: json['totalParcels'] as int? ?? 0,
       totalAlerts: json['totalAlerts'] as int? ?? 0,
       activeAlerts: json['activeAlerts'] as int? ?? 0,
@@ -111,6 +117,8 @@ class AdminStats {
   Map<String, dynamic> toJson() {
     return {
       'totalUsers': totalUsers,
+      'totalAdmins': totalAdmins,
+      'pendingRequests': pendingRequests,
       'totalParcels': totalParcels,
       'totalAlerts': totalAlerts,
       'activeAlerts': activeAlerts,

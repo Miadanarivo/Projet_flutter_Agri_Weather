@@ -40,7 +40,6 @@ class _MyAppState extends State<MyApp> {
   }
 
   Locale _resolveLocale(Locale locale) {
-    if (locale.languageCode == 'mg') return const Locale('fr');
     return locale;
   }
 
@@ -73,7 +72,7 @@ class _MyAppState extends State<MyApp> {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       locale: _locale,
-      supportedLocales: const [Locale('fr'), Locale('en')],
+      supportedLocales: const [Locale('fr'), Locale('en'), Locale('mg')],
       localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
         AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,

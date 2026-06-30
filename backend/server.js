@@ -401,6 +401,59 @@ app.get('/api/admin/users', async (req, res) => {
   }
 });
 
+// Admin statistics
+app.get('/api/admin/stats', async (req, res) => {
+  try {
+    const token = req.headers.authorization?.replace('Bearer ', '');
+    if (!token) {
+      return res.status(401).json({ error: 'Token manquant' });
+    }
+
+    jwt.verify(token, JWT_SECRET);
+
+    const totalUsers = await new Promise((resolve, reject) => {
+      const query = 'SELECT COUNT(*) as count FROM users';
+      db.db.get(query, (err, row) => {
+        if (err) reject(err);
+        else resolve(row.count ?? 0);
+      });
+    });
+
+    const pendingRequests = await new Promise((resolve, reject) => {
+      const query = 'SELECT COUNT(*) as count FROM users WHERE email_verifie = 0';
+      db.db.get(query, (err, row) => {
+        if (err) reject(err);
+        else resolve(row.count ?? 0);
+      });
+    });
+
+    const totalAdmins = await new Promise((resolve, reject) => {
+      const query = "SELECT COUNT(*) as count FROM users WHERE role IN ('admin', 'super_admin', 'moderator')";
+      db.db.get(query, (err, row) => {
+        if (err) reject(err);
+        else resolve(row.count ?? 0);
+      });
+    });
+
+    res.json({
+      totalUsers,
+      totalAdmins,
+      pendingRequests,
+      totalParcels: 0,
+      totalAlerts: 0,
+      activeAlerts: 0,
+      totalAdvices: 0,
+      notificationsSent: 0,
+      usersByMonth: {},
+      alertsByType: {},
+      parcelsByCrop: {},
+      generatedAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    res.status(401).json({ error: 'Token invalide' });
+  }
+});
+
 // Parcels routes
 
 // Create parcel

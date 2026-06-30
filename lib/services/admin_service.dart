@@ -105,9 +105,16 @@ class AdminService {
   }
 
   // Statistiques
-  static Future<AdminStats> getStats() async {
+  static Future<AdminStats> getStats([String? token]) async {
     try {
-      final response = await http.get(Uri.parse('$baseUrl/admin/stats'));
+      final headers = <String, String>{};
+      if (token != null && token.isNotEmpty) {
+        headers['Authorization'] = 'Bearer $token';
+      }
+      final response = await http.get(
+        Uri.parse('$baseUrl/admin/stats'),
+        headers: headers,
+      );
 
       // Verifier si la reponse est du JSON
       if (response.body.isEmpty || !response.body.trim().startsWith('{')) {
@@ -120,6 +127,8 @@ class AdminService {
       // Retourner des stats vides en cas d'erreur
       return AdminStats(
         totalUsers: 0,
+        totalAdmins: 0,
+        pendingRequests: 0,
         totalParcels: 0,
         totalAlerts: 0,
         activeAlerts: 0,
@@ -157,17 +166,22 @@ class AdminService {
     int? targetUserId,
     DateTime? scheduledAt,
   }) async {
+    final body = {
+      'title': title,
+      'message': message,
+      'type': type,
+      'adminId': adminId,
+    };
+    if (targetUserId != null) {
+      body['targetUserId'] = targetUserId;
+    }
+    if (scheduledAt != null) {
+      body['scheduledAt'] = scheduledAt.toIso8601String();
+    }
     final response = await http.post(
       Uri.parse('$baseUrl/admin/notifications'),
       headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'title': title,
-        'message': message,
-        'type': type,
-        'adminId': adminId,
-        'targetUserId': ?targetUserId,
-        if (scheduledAt != null) 'scheduledAt': scheduledAt.toIso8601String(),
-      }),
+      body: jsonEncode(body),
     );
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     return GlobalNotification.fromJson(data);

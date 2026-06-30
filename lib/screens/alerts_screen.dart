@@ -3,7 +3,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../theme/app_theme.dart';
 import '../models/alert.dart';
 import '../services/alert_service.dart';
-import '../services/notification_service.dart';
 import 'package:intl/intl.dart';
 
 class AlertsScreen extends StatefulWidget {
@@ -17,7 +16,6 @@ class _AlertsScreenState extends State<AlertsScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   late AlertService _alertService;
-  late NotificationService _notificationService;
   List<WeatherAlert> _activeAlerts = [];
   List<WeatherAlert> _alertHistory = [];
   bool _isLoading = true;
@@ -26,7 +24,6 @@ class _AlertsScreenState extends State<AlertsScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
-    _notificationService = NotificationService();
     _loadAlerts();
   }
 
