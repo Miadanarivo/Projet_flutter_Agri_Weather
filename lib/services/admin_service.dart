@@ -224,6 +224,28 @@ class AdminService {
   }
 
   // Gestion des admins
+  static Future<List<dynamic>> getAllUsers([String? token]) async {
+    try {
+      final headers = <String, String>{};
+      if (token != null && token.isNotEmpty) {
+        headers['Authorization'] = 'Bearer $token';
+      }
+      final response = await http.get(
+        Uri.parse('$baseUrl/admin/users'),
+        headers: headers,
+      );
+
+      if (response.body.isEmpty || !response.body.trim().startsWith('{')) {
+        return [];
+      }
+
+      final data = jsonDecode(response.body);
+      return data['users'] ?? [];
+    } catch (e) {
+      return [];
+    }
+  }
+
   static Future<List<Admin>> getAllAdmins() async {
     final response = await http.get(Uri.parse('$baseUrl/admin/admins'));
     final List<dynamic> data = jsonDecode(response.body);

@@ -8,17 +8,22 @@ class EmailService {
   }
 
   init() {
-    // Gmail configuration
-    if (process.env.EMAIL_SERVICE === 'gmail') {
+    // Gmail configuration avec fallback SMTP
+    try {
       this.transporter = nodemailer.createTransport({
         service: 'gmail',
         auth: {
           user: process.env.EMAIL_USER,
           pass: process.env.EMAIL_PASS,
         },
+        tls: {
+          rejectUnauthorized: false,
+        },
       });
-    } else {
-      // Generic SMTP configuration
+      console.log('Email service initialized with Gmail');
+    } catch (error) {
+      console.error('Failed to initialize Gmail service, trying generic SMTP:', error.message);
+      // Fallback configuration
       this.transporter = nodemailer.createTransport({
         host: process.env.SMTP_HOST || 'smtp.gmail.com',
         port: process.env.SMTP_PORT || 587,
@@ -26,6 +31,9 @@ class EmailService {
         auth: {
           user: process.env.EMAIL_USER,
           pass: process.env.EMAIL_PASS,
+        },
+        tls: {
+          rejectUnauthorized: false,
         },
       });
     }

@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:intl/intl.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import '../models/parcel.dart';
 import '../theme/app_theme.dart';
 import '../utils/validators.dart';
-import '../widgets/app_text_field.dart';
 import '../services/parcel_service.dart';
 import '../services/language_service.dart';
-import 'map_screen.dart';
 
 class AddParcelScreen extends StatefulWidget {
   final Parcel? parcel;
@@ -23,16 +22,39 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _areaController = TextEditingController();
-  final _cropTypeController = TextEditingController();
   final _locationController = TextEditingController();
   final _soilTypeController = TextEditingController();
   final _notesController = TextEditingController();
+
+  String _selectedCropType = '';
   DateTime? _plantingDate;
   DateTime? _expectedHarvestDate;
   String _selectedStatus = 'active';
   double? _latitude;
   double? _longitude;
   bool _loading = false;
+  bool _locationConfirmed = false;
+
+  final List<Map<String, dynamic>> _cropTypes = [
+    {'name': 'Riz', 'icon': Icons.grass, 'value': 'Riz'},
+    {'name': 'Maïs', 'icon': Icons.eco, 'value': 'Maïs'},
+    {'name': 'Vanille', 'icon': Icons.local_florist, 'value': 'Vanille'},
+    {'name': 'Café', 'icon': Icons.coffee, 'value': 'Café'},
+    {'name': 'Manioc', 'icon': Icons.agriculture, 'value': 'Manioc'},
+    {
+      'name': 'Pomme de terre',
+      'icon': Icons.restaurant,
+      'value': 'Pomme de terre',
+    },
+    {'name': 'Haricot', 'icon': Icons.spa, 'value': 'Haricot'},
+    {'name': 'Tomate', 'icon': Icons.local_pizza, 'value': 'Tomate'},
+    {'name': 'Carotte', 'icon': Icons.eco, 'value': 'Carotte'},
+    {'name': 'Oignon', 'icon': Icons.adjust, 'value': 'Oignon'},
+    {'name': 'Arachide', 'icon': Icons.grain, 'value': 'Arachide'},
+    {'name': 'Girofle', 'icon': Icons.local_florist, 'value': 'Girofle'},
+    {'name': 'Litchi', 'icon': Icons.nature, 'value': 'Litchi'},
+    {'name': 'Cacao', 'icon': Icons.cookie, 'value': 'Cacao'},
+  ];
 
   @override
   void initState() {
@@ -46,7 +68,7 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
     final parcel = widget.parcel!;
     _nameController.text = parcel.name;
     _areaController.text = parcel.area.toString();
-    _cropTypeController.text = parcel.cropType;
+    _selectedCropType = parcel.cropType;
     _locationController.text = parcel.location;
     _soilTypeController.text = parcel.soilType ?? '';
     _notesController.text = parcel.notes ?? '';
@@ -55,23 +77,23 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
     _selectedStatus = parcel.status;
     _latitude = parcel.latitude;
     _longitude = parcel.longitude;
+    _locationConfirmed = parcel.latitude != null && parcel.longitude != null;
   }
 
   @override
   void dispose() {
     _nameController.dispose();
     _areaController.dispose();
-    _cropTypeController.dispose();
     _locationController.dispose();
     _soilTypeController.dispose();
     _notesController.dispose();
     super.dispose();
   }
 
-  Future<void> _selectDate(BuildContext context, bool isPlantingDate) async {
+  Future<void> _selectDate(BuildContext context) async {
     final DateTime? picked = await showDatePicker(
       context: context,
-      initialDate: DateTime.now(),
+      initialDate: _plantingDate ?? DateTime.now(),
       firstDate: DateTime(2020),
       lastDate: DateTime(2030),
       builder: (context, child) {
@@ -91,17 +113,62 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
 
     if (picked != null) {
       setState(() {
-        if (isPlantingDate) {
-          _plantingDate = picked;
-        } else {
-          _expectedHarvestDate = picked;
-        }
+        _plantingDate = picked;
+      });
+    }
+  }
+
+  Future<void> _selectHarvestDate(BuildContext context) async {
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: _expectedHarvestDate ?? DateTime.now(),
+      firstDate: DateTime.now(),
+      lastDate: DateTime(2035),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: AppColors.primary,
+              onPrimary: Colors.white,
+              surface: AppColors.surface,
+              onSurface: AppColors.textPrimary,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null) {
+      setState(() {
+        _expectedHarvestDate = picked;
       });
     }
   }
 
   Future<void> _saveParcel() async {
+    if (!_locationConfirmed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Veuillez sélectionner et confirmer l\'emplacement de la parcelle.',
+          ),
+          backgroundColor: AppColors.alertes,
+        ),
+      );
+      return;
+    }
+
     if (!_formKey.currentState!.validate()) return;
+    if (_selectedCropType.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Veuillez sélectionner un type de culture'),
+          backgroundColor: AppColors.alertes,
+        ),
+      );
+      return;
+    }
 
     setState(() => _loading = true);
 
@@ -110,9 +177,11 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
     final parcel = Parcel(
       id: widget.parcel?.id,
       name: _nameController.text.trim(),
-      area: double.parse(_areaController.text.trim()),
-      cropType: _cropTypeController.text.trim(),
-      location: _locationController.text.trim(),
+      area: double.tryParse(_areaController.text.trim()) ?? 0.0,
+      cropType: _selectedCropType,
+      location: _locationController.text.trim().isEmpty
+          ? 'Localisation inconnue'
+          : _locationController.text.trim(),
       soilType: _soilTypeController.text.trim().isEmpty
           ? null
           : _soilTypeController.text.trim(),
@@ -130,10 +199,8 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
       final parcelService = await ParcelService.getInstance();
 
       if (widget.parcel != null) {
-        // Mode modification
         await parcelService.updateParcel(parcel);
       } else {
-        // Mode ajout
         await parcelService.addParcel(parcel);
       }
 
@@ -166,45 +233,17 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
     }
   }
 
-  Future<void> _openMapSelector() async {
-    final result = await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => MapScreen(
-          parcels: widget.parcel != null ? [widget.parcel!] : [],
-          selectable: true,
-        ),
-      ),
-    );
-
-    if (result is LatLng && mounted) {
-      setState(() {
-        _latitude = result.latitude;
-        _longitude = result.longitude;
-        _locationController.text =
-            '${result.latitude.toStringAsFixed(6)}, ${result.longitude.toStringAsFixed(6)}';
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Position GPS enregistrée'),
-          backgroundColor: AppColors.parcelles,
-        ),
-      );
-    }
-  }
-
   Future<void> _getCurrentLocation() async {
     try {
       setState(() => _loading = true);
-
-      // Note: Dans une vraie application, vous devriez demander les permissions
-      // et utiliser geolocator pour obtenir la position actuelle
-      // Pour cet exemple, nous utilisons des coordonnées par défaut
+      await Future.delayed(const Duration(seconds: 1)); // Simulate GPS delay
 
       setState(() {
-        _latitude = 46.603354;
-        _longitude = 1.888334;
+        _latitude = -18.8792;
+        _longitude = 47.5079;
+        _locationController.text =
+            '${_latitude!.toStringAsFixed(6)}, ${_longitude!.toStringAsFixed(6)}';
+        _locationConfirmed = false;
       });
 
       if (mounted) {
@@ -234,476 +273,705 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
   @override
   Widget build(BuildContext context) {
     final languageService = Provider.of<LanguageService>(context);
+    final isEditing = widget.parcel != null;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: const Color(0xFFF0F5F1), // Light greenish background
       appBar: AppBar(
-        title: Text(
-          widget.parcel != null
-              ? languageService.getText('modifierProfil')
-              : languageService.getText('nouvelleParcelle'),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.black87),
+          onPressed: () => Navigator.pop(context),
         ),
-        actions: [
-          TextButton(
-            onPressed: _loading ? null : _saveParcel,
-            child: _loading
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                    ),
-                  )
-                : Text(
-                    languageService.getText('enregistrer'),
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
+        title: Text(
+          isEditing
+              ? languageService.getText('modifierProfil')
+              : 'Ajouter une parcelle',
+          style: const TextStyle(
+            color: Color(0xFF2E7D32),
+            fontWeight: FontWeight.bold,
+            fontSize: 20,
           ),
-          const SizedBox(width: AppSpacing.xs),
-          IconButton(
-            onPressed: () => _showLanguageDialog(context),
-            icon: const Icon(Icons.language_rounded),
-            tooltip: 'Changer de langue',
-          ),
-        ],
+        ),
       ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.screenPadding),
-          children: [
-            _buildSectionTitle('Informations générales'),
-            const SizedBox(height: AppSpacing.md),
-            _buildCard(
-              child: Column(
+      body:
+          _loading &&
+              _latitude == null &&
+              _longitude ==
+                  null // Simple check to avoid blocking UI during save
+          ? const Center(child: CircularProgressIndicator())
+          : Form(
+              key: _formKey,
+              child: ListView(
+                padding: const EdgeInsets.all(16.0),
                 children: [
-                  AppTextField(
-                    controller: _nameController,
-                    label: 'Nom de la parcelle',
-                    hint: 'Ex: Parcelle Nord',
-                    icon: Icons.label_rounded,
-                    validator: Validators.validateParcelName,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: AppTextField(
-                          controller: _areaController,
-                          label: 'Superficie (ha)',
-                          hint: 'Ex: 12.5',
-                          icon: Icons.square_foot_rounded,
-                          keyboardType: TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          validator: Validators.validateArea,
+                  // Location Card
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.05),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
                         ),
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Expanded(
-                        child: AppTextField(
-                          controller: _cropTypeController,
-                          label: 'Type de culture',
-                          hint: 'Ex: Blé',
-                          icon: Icons.agriculture_rounded,
-                          validator: Validators.validateCropType,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  AppTextField(
-                    controller: _locationController,
-                    label: 'Localisation',
-                    hint: 'Ex: Section A - Nord',
-                    icon: Icons.location_on_rounded,
-                    validator: Validators.validateLocation,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                            vertical: AppSpacing.sm,
-                          ),
+                      ],
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Map interactive avec flutter_map
+                        Container(
+                          height: 220,
                           decoration: BoxDecoration(
-                            color: AppColors.background,
-                            borderRadius: BorderRadius.circular(
-                              AppSpacing.inputRadius,
-                            ),
-                            border: Border.all(color: AppColors.border),
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.gps_fixed_rounded,
-                                size: 20,
-                                color: _latitude != null && _longitude != null
-                                    ? AppColors.parcelles
-                                    : AppColors.textSecondary,
-                              ),
-                              const SizedBox(width: AppSpacing.sm),
-                              Expanded(
-                                child: Text(
-                                  _latitude != null && _longitude != null
-                                      ? '${_latitude!.toStringAsFixed(6)}, ${_longitude!.toStringAsFixed(6)}'
-                                      : 'Coordonnées GPS',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color:
-                                        _latitude != null && _longitude != null
-                                        ? AppColors.textPrimary
-                                        : AppColors.textSecondary,
-                                    fontWeight:
-                                        _latitude != null && _longitude != null
-                                        ? FontWeight.w500
-                                        : FontWeight.w400,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: FlutterMap(
+                              options: MapOptions(
+                                initialCenter: LatLng(
+                                  _latitude ?? -18.8792,
+                                  _longitude ?? 47.5079,
                                 ),
+                                initialZoom: 13.0,
+                                interactionOptions: const InteractionOptions(
+                                  flags: InteractiveFlag.all,
+                                ),
+                                onTap: (tapPosition, point) {
+                                  setState(() {
+                                    _latitude = point.latitude;
+                                    _longitude = point.longitude;
+                                    _locationController.text =
+                                        '${point.latitude.toStringAsFixed(6)}, ${point.longitude.toStringAsFixed(6)}';
+                                    _locationConfirmed = false;
+                                  });
+                                },
+                              ),
+                              children: [
+                                TileLayer(
+                                  urlTemplate:
+                                      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                  userAgentPackageName:
+                                      'com.example.agriweather',
+                                ),
+                                if (_latitude != null && _longitude != null)
+                                  MarkerLayer(
+                                    markers: [
+                                      Marker(
+                                        point: LatLng(_latitude!, _longitude!),
+                                        width: 40,
+                                        height: 40,
+                                        child: Icon(
+                                          Icons.location_on,
+                                          color: _locationConfirmed
+                                              ? Colors.green
+                                              : Colors.red,
+                                          size: 40,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(16.0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              TextFormField(
+                                controller: _locationController,
+                                readOnly: true,
+                                decoration: InputDecoration(
+                                  labelText: 'Localisation GPS',
+                                  hintText:
+                                      'Sélectionnez un emplacement sur la carte',
+                                  filled: true,
+                                  fillColor: Colors.grey[50],
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                    borderSide: BorderSide(
+                                      color: Colors.grey[300]!,
+                                    ),
+                                  ),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                    borderSide: BorderSide(
+                                      color: Colors.grey[300]!,
+                                    ),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                    borderSide: const BorderSide(
+                                      color: Color(0xFF2E7D32),
+                                    ),
+                                  ),
+                                ),
+                                validator: (_) {
+                                  if (!_locationConfirmed) {
+                                    return 'Veuillez confirmer l\'emplacement GPS';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: 16),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: _loading
+                                          ? null
+                                          : _getCurrentLocation,
+                                      icon: const Icon(
+                                        Icons.my_location,
+                                        color: Color(0xFF2E7D32),
+                                      ),
+                                      label: const Text(
+                                        'Détecter ma position GPS',
+                                        style: TextStyle(
+                                          color: Color(0xFF2E7D32),
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      style: OutlinedButton.styleFrom(
+                                        side: const BorderSide(
+                                          color: Color(0xFF2E7D32),
+                                        ),
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 12,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  ElevatedButton.icon(
+                                    onPressed:
+                                        _latitude != null &&
+                                            _longitude != null &&
+                                            !_locationConfirmed
+                                        ? () {
+                                            setState(() {
+                                              _locationConfirmed = true;
+                                            });
+                                            ScaffoldMessenger.of(
+                                              context,
+                                            ).showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  'Emplacement confirmé: $_latitude, $_longitude',
+                                                ),
+                                                backgroundColor:
+                                                    AppColors.parcelles,
+                                              ),
+                                            );
+                                          }
+                                        : null,
+                                    icon: const Icon(
+                                      Icons.check_circle,
+                                      color: Colors.white,
+                                    ),
+                                    label: const Text(
+                                      'Confirmer',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF2E7D32),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 12,
+                                        horizontal: 16,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
                         ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      IconButton(
-                        onPressed: _getCurrentLocation,
-                        icon: const Icon(Icons.my_location_rounded),
-                        tooltip: 'Ma position GPS',
-                        style: IconButton.styleFrom(
-                          backgroundColor: AppColors.parcelles.withValues(
-                            alpha: 0.1,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      IconButton(
-                        onPressed: _openMapSelector,
-                        icon: const Icon(Icons.map_rounded),
-                        tooltip: 'Sélectionner sur la carte',
-                        style: IconButton.styleFrom(
-                          backgroundColor: AppColors.primary.withValues(
-                            alpha: 0.1,
-                          ),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
+                  const SizedBox(height: 16),
+
+                  // Form Card
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.05),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          "NOM DE L'EXPLOITATION",
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.grey,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: _nameController,
+                          decoration: InputDecoration(
+                            hintText: "Ex: Rizières de l'Est",
+                            hintStyle: TextStyle(color: Colors.grey[400]),
+                            filled: true,
+                            fillColor: Colors.grey[50],
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: BorderSide(color: Colors.grey[300]!),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: BorderSide(color: Colors.grey[300]!),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: const BorderSide(
+                                color: Color(0xFF2E7D32),
+                              ),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                          ),
+                          validator: Validators.validateParcelName,
+                        ),
+                        const SizedBox(height: 24),
+
+                        const Text(
+                          "TYPE DE CULTURE",
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.grey,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 3,
+                                crossAxisSpacing: 8,
+                                mainAxisSpacing: 8,
+                                childAspectRatio: 2.5,
+                              ),
+                          itemCount: _cropTypes.length,
+                          itemBuilder: (context, index) {
+                            final crop = _cropTypes[index];
+                            final isSelected =
+                                _selectedCropType == crop['value'];
+                            return InkWell(
+                              onTap: () {
+                                setState(() {
+                                  _selectedCropType = crop['value'];
+                                });
+                              },
+                              borderRadius: BorderRadius.circular(8),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? const Color(0xFFE8F5E9)
+                                      : Colors.white,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? const Color(0xFF2E7D32)
+                                        : Colors.grey[300]!,
+                                    width: isSelected ? 2 : 1,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      crop['icon'],
+                                      color: isSelected
+                                          ? const Color(0xFF2E7D32)
+                                          : Colors.grey[600],
+                                      size: 16,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: Text(
+                                        crop['name'],
+                                        style: TextStyle(
+                                          color: isSelected
+                                              ? const Color(0xFF2E7D32)
+                                              : Colors.grey[800],
+                                          fontWeight: isSelected
+                                              ? FontWeight.bold
+                                              : FontWeight.normal,
+                                          fontSize: 12,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 24),
+
+                        const Text(
+                          "TYPE DE SOL",
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.grey,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: _soilTypeController,
+                          decoration: InputDecoration(
+                            hintText: 'Ex: Argileux, Sableux',
+                            hintStyle: TextStyle(color: Colors.grey[400]),
+                            filled: true,
+                            fillColor: Colors.grey[50],
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: BorderSide(color: Colors.grey[300]!),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: BorderSide(color: Colors.grey[300]!),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: const BorderSide(
+                                color: Color(0xFF2E7D32),
+                              ),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+
+                        const Text(
+                          "DATE DE RÉCOLTE PRÉVUE",
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.grey,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        InkWell(
+                          onTap: () => _selectHarvestDate(context),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.grey[50],
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: Colors.grey[300]!),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  _expectedHarvestDate != null
+                                      ? DateFormat(
+                                          'dd/MM/yyyy',
+                                        ).format(_expectedHarvestDate!)
+                                      : "jj/mm/aaaa",
+                                  style: TextStyle(
+                                    color: _expectedHarvestDate != null
+                                        ? Colors.black87
+                                        : Colors.grey[400],
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.calendar_today,
+                                  size: 18,
+                                  color: Colors.grey[400],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+
+                        const Text(
+                          'ETAT',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.grey,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        DropdownButtonFormField<String>(
+                          initialValue: _selectedStatus,
+                          decoration: InputDecoration(
+                            filled: true,
+                            fillColor: Colors.grey[50],
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: BorderSide(color: Colors.grey[300]!),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: BorderSide(color: Colors.grey[300]!),
+                            ),
+                          ),
+                          items: const [
+                            DropdownMenuItem(
+                              value: 'active',
+                              child: Text('Actif'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'fallow',
+                              child: Text('En repos'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'harvested',
+                              child: Text('Récolté'),
+                            ),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) {
+                              setState(() {
+                                _selectedStatus = value;
+                              });
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 24),
+
+                        const Text(
+                          'NOTES',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.grey,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: _notesController,
+                          maxLines: 4,
+                          decoration: InputDecoration(
+                            hintText: 'Informations supplémentaires',
+                            hintStyle: TextStyle(color: Colors.grey[400]),
+                            filled: true,
+                            fillColor: Colors.grey[50],
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: BorderSide(color: Colors.grey[300]!),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: BorderSide(color: Colors.grey[300]!),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: const BorderSide(
+                                color: Color(0xFF2E7D32),
+                              ),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    "SURFACE (HA)",
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  TextFormField(
+                                    controller: _areaController,
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                          decimal: true,
+                                        ),
+                                    decoration: InputDecoration(
+                                      hintText: "0.0",
+                                      hintStyle: TextStyle(
+                                        color: Colors.grey[400],
+                                      ),
+                                      filled: true,
+                                      fillColor: Colors.grey[50],
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                        borderSide: BorderSide(
+                                          color: Colors.grey[300]!,
+                                        ),
+                                      ),
+                                      enabledBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                        borderSide: BorderSide(
+                                          color: Colors.grey[300]!,
+                                        ),
+                                      ),
+                                      focusedBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                        borderSide: const BorderSide(
+                                          color: Color(0xFF2E7D32),
+                                        ),
+                                      ),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                            vertical: 12,
+                                          ),
+                                    ),
+                                    validator: Validators.validateArea,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    "DATE DE SEMIS",
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  InkWell(
+                                    onTap: () => _selectDate(context),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 12,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.grey[50],
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: Colors.grey[300]!,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            _plantingDate != null
+                                                ? DateFormat(
+                                                    'dd/MM/yyyy',
+                                                  ).format(_plantingDate!)
+                                                : "jj/mm/aaaa",
+                                            style: TextStyle(
+                                              color: _plantingDate != null
+                                                  ? Colors.black87
+                                                  : Colors.grey[400],
+                                            ),
+                                          ),
+                                          Icon(
+                                            Icons.calendar_today,
+                                            size: 18,
+                                            color: Colors.grey[400],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Submit Button
+                  ElevatedButton.icon(
+                    onPressed: _loading ? null : _saveParcel,
+                    icon: _loading
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Colors.white,
+                              ),
+                            ),
+                          )
+                        : const Icon(Icons.save, color: Colors.white),
+                    label: Text(
+                      _loading
+                          ? 'Enregistrement...'
+                          : 'Enregistrer la parcelle',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF2E7D32),
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      elevation: 0,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
                 ],
               ),
             ),
-
-            const SizedBox(height: AppSpacing.lg),
-            _buildSectionTitle('Dates importantes'),
-            const SizedBox(height: AppSpacing.md),
-            _buildCard(
-              child: Column(
-                children: [
-                  _buildDateSelector(
-                    label: 'Date de semis',
-                    icon: Icons.calendar_today_rounded,
-                    date: _plantingDate,
-                    onTap: () => _selectDate(context, true),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  _buildDateSelector(
-                    label: 'Récolte prévue',
-                    icon: Icons.event_rounded,
-                    date: _expectedHarvestDate,
-                    onTap: () => _selectDate(context, false),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: AppSpacing.lg),
-            _buildSectionTitle('Informations complémentaires'),
-            const SizedBox(height: AppSpacing.md),
-            _buildCard(
-              child: Column(
-                children: [
-                  AppTextField(
-                    controller: _soilTypeController,
-                    label: 'Type de sol',
-                    hint: 'Ex: Limoneux, Argileux...',
-                    icon: Icons.terrain_rounded,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  AppTextField(
-                    controller: _notesController,
-                    label: 'Notes',
-                    hint: 'Informations supplémentaires...',
-                    icon: Icons.notes_rounded,
-                    maxLines: 3,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  _buildStatusSelector(),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: AppSpacing.xl),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: _loading ? null : _saveParcel,
-                icon: _loading
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            Colors.white,
-                          ),
-                        ),
-                      )
-                    : const Icon(Icons.check_rounded),
-                label: Text(
-                  _loading ? 'Enregistrement...' : 'Enregistrer la parcelle',
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.parcelles,
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showLanguageDialog(BuildContext context) {
-    final languageService = Provider.of<LanguageService>(
-      context,
-      listen: false,
-    );
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(languageService.getText('langue')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              title: const Text('Français'),
-              leading: Radio<String>(
-                value: 'fr',
-                groupValue: languageService.currentLocale.languageCode,
-                onChanged: (value) {
-                  if (value != null) {
-                    languageService.setLanguage(value);
-                    Navigator.pop(context);
-                  }
-                },
-              ),
-            ),
-            ListTile(
-              title: const Text('Malagasy'),
-              leading: Radio<String>(
-                value: 'mg',
-                groupValue: languageService.currentLocale.languageCode,
-                onChanged: (value) {
-                  if (value != null) {
-                    languageService.setLanguage(value);
-                    Navigator.pop(context);
-                  }
-                },
-              ),
-            ),
-            ListTile(
-              title: const Text('English'),
-              leading: Radio<String>(
-                value: 'en',
-                groupValue: languageService.currentLocale.languageCode,
-                onChanged: (value) {
-                  if (value != null) {
-                    languageService.setLanguage(value);
-                    Navigator.pop(context);
-                  }
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSectionTitle(String title) {
-    return Text(
-      title,
-      style: const TextStyle(
-        fontSize: 16,
-        fontWeight: FontWeight.w700,
-        color: AppColors.textPrimary,
-        letterSpacing: 0.3,
-      ),
-    );
-  }
-
-  Widget _buildCard({required Widget child}) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: AppTheme.cardDecoration(),
-      child: child,
-    );
-  }
-
-  Widget _buildDateSelector({
-    required String label,
-    required IconData icon,
-    required DateTime? date,
-    required VoidCallback onTap,
-  }) {
-    final dateFormat = DateFormat('dd MMM yyyy');
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
-        ),
-        decoration: BoxDecoration(
-          color: AppColors.background,
-          borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: AppColors.parcelles),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Text(
-                date == null ? label : dateFormat.format(date),
-                style: TextStyle(
-                  fontSize: 14,
-                  color: date == null
-                      ? AppColors.textSecondary
-                      : AppColors.textPrimary,
-                  fontWeight: date == null ? FontWeight.w400 : FontWeight.w500,
-                ),
-              ),
-            ),
-            Icon(
-              Icons.calendar_month_rounded,
-              size: 20,
-              color: AppColors.textSecondary,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatusSelector() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Statut',
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-            color: AppColors.textSecondary,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Row(
-          children: [
-            Expanded(
-              child: _buildStatusChip(
-                'Active',
-                'active',
-                Icons.check_circle_rounded,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: _buildStatusChip(
-                'En jachère',
-                'fallow',
-                Icons.pause_circle_rounded,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: _buildStatusChip(
-                'Récoltée',
-                'harvested',
-                Icons.agriculture_rounded,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStatusChip(String label, String value, IconData icon) {
-    final isSelected = _selectedStatus == value;
-    Color statusColor;
-    switch (value) {
-      case 'active':
-        statusColor = AppColors.parcelles;
-        break;
-      case 'fallow':
-        statusColor = AppColors.accent;
-        break;
-      case 'harvested':
-        statusColor = AppColors.conseils;
-        break;
-      default:
-        statusColor = AppColors.textSecondary;
-    }
-
-    return InkWell(
-      onTap: () => setState(() => _selectedStatus = value),
-      borderRadius: BorderRadius.circular(AppSpacing.sm),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
-          vertical: AppSpacing.sm,
-        ),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? statusColor.withValues(alpha: 0.1)
-              : AppColors.background,
-          borderRadius: BorderRadius.circular(AppSpacing.sm),
-          border: Border.all(
-            color: isSelected ? statusColor : AppColors.border,
-            width: isSelected ? 1.5 : 1,
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: isSelected ? statusColor : AppColors.textSecondary,
-            ),
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected ? statusColor : AppColors.textSecondary,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

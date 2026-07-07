@@ -3,7 +3,7 @@ import 'package:http/http.dart' as http;
 import '../models/parcel.dart';
 
 class ApiService {
-  static const String baseUrl = 'http://192.168.137.86:3000/api';
+  static const String baseUrl = 'http://192.168.43.167:3000/api';
 
   static Future<Map<String, dynamic>> register(
     String nom,
@@ -118,7 +118,14 @@ class ApiService {
         'longitude': parcel.longitude,
       }),
     );
-    return jsonDecode(response.body) as Map<String, dynamic>;
+    final result = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return result;
+    } else {
+      throw Exception(
+        result['error'] ?? 'Erreur lors de la création de la parcelle',
+      );
+    }
   }
 
   static Future<Map<String, dynamic>> updateParcel(
@@ -146,7 +153,14 @@ class ApiService {
         'longitude': parcel.longitude,
       }),
     );
-    return jsonDecode(response.body) as Map<String, dynamic>;
+    final result = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return result;
+    } else {
+      throw Exception(
+        result['error'] ?? 'Erreur lors de la modification de la parcelle',
+      );
+    }
   }
 
   static Future<Map<String, dynamic>> deleteParcel(
@@ -160,7 +174,21 @@ class ApiService {
         'Authorization': 'Bearer $token',
       },
     );
-    return jsonDecode(response.body) as Map<String, dynamic>;
+
+    Map<String, dynamic> result = {};
+    if (response.body.isNotEmpty) {
+      try {
+        result = jsonDecode(response.body) as Map<String, dynamic>;
+      } catch (_) {}
+    }
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return result;
+    } else {
+      throw Exception(
+        result['error'] ?? 'Erreur lors de la suppression de la parcelle',
+      );
+    }
   }
 
   static Future<Map<String, dynamic>> forgotPassword(String email) async {
@@ -260,5 +288,46 @@ class ApiService {
             'Erreur lors de la récupération des utilisateurs',
       };
     }
+  }
+
+  static Future<Map<String, dynamic>> getProfile(String token) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/user/profile'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+    );
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> updateProfile({
+    required String token,
+    String? nom,
+    String? phone,
+    String? region,
+    List<String>? cultures,
+    bool? notificationsEnabled,
+    String? profileImage,
+  }) async {
+    final body = <String, dynamic>{};
+    if (nom != null) body['nom'] = nom;
+    if (phone != null) body['phone'] = phone;
+    if (region != null) body['region'] = region;
+    if (cultures != null) body['cultures'] = cultures;
+    if (notificationsEnabled != null) {
+      body['notificationsEnabled'] = notificationsEnabled;
+    }
+    if (profileImage != null) body['profileImage'] = profileImage;
+
+    final response = await http.put(
+      Uri.parse('$baseUrl/user/profile'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode(body),
+    );
+    return jsonDecode(response.body) as Map<String, dynamic>;
   }
 }

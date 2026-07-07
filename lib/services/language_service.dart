@@ -6,6 +6,15 @@ class LanguageService extends ChangeNotifier {
 
   Locale _currentLocale = const Locale('fr');
 
+  /// Locale effective pour les localisations système (Material/Widgets/Cupertino).
+  /// Le malgache n'étant pas supporté par Flutter, on utilise le français comme fallback.
+  Locale get systemLocale {
+    if (_currentLocale.languageCode == 'mg') {
+      return const Locale('fr');
+    }
+    return _currentLocale;
+  }
+
   Locale get currentLocale => _currentLocale;
 
   static const Map<String, Map<String, String>> _translations = {

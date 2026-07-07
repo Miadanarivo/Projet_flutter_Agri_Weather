@@ -78,10 +78,10 @@ class Parcel {
   factory Parcel.fromJson(Map<String, dynamic> json) {
     return Parcel(
       id: json['id'] as int?,
-      name: json['name'] as String,
-      area: (json['area'] as num).toDouble(),
-      cropType: json['cropType'] as String,
-      location: json['location'] as String,
+      name: json['name'] as String? ?? 'Parcelle sans nom',
+      area: (json['area'] as num?)?.toDouble() ?? 0.0,
+      cropType: json['cropType'] as String? ?? 'Inconnu',
+      location: json['location'] as String? ?? 'Localisation inconnue',
       soilType: json['soilType'] as String?,
       plantingDate: json['plantingDate'] != null
           ? DateTime.parse(json['plantingDate'] as String)

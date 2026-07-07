@@ -49,25 +49,25 @@ class ParcelService {
         final Map<String, dynamic> parcelJson = apiResult['parcel'];
         final newParcel = Parcel(
           id: parcelJson['id'],
-          name: parcelJson['name'],
-          area: (parcelJson['area'] as num).toDouble(),
-          cropType: parcelJson['crop_type'],
-          location: parcelJson['location'],
-          soilType: parcelJson['soil_type'],
+          name: parcelJson['name'] ?? parcel.name,
+          area: (parcelJson['area'] as num?)?.toDouble() ?? parcel.area,
+          cropType: parcelJson['crop_type'] ?? parcel.cropType,
+          location: parcelJson['location'] ?? parcel.location,
+          soilType: parcelJson['soil_type'] ?? parcel.soilType,
           plantingDate: parcelJson['planting_date'] != null
               ? DateTime.parse(parcelJson['planting_date'])
-              : null,
+              : parcel.plantingDate,
           expectedHarvestDate: parcelJson['expected_harvest_date'] != null
               ? DateTime.parse(parcelJson['expected_harvest_date'])
-              : null,
-          notes: parcelJson['notes'],
-          status: parcelJson['status'],
+              : parcel.expectedHarvestDate,
+          notes: parcelJson['notes'] ?? parcel.notes,
+          status: parcelJson['status'] ?? parcel.status,
           latitude: parcelJson['latitude'] != null
               ? (parcelJson['latitude'] as num).toDouble()
-              : null,
+              : parcel.latitude,
           longitude: parcelJson['longitude'] != null
               ? (parcelJson['longitude'] as num).toDouble()
-              : null,
+              : parcel.longitude,
         );
         _parcels.add(newParcel);
         await _saveParcels();
@@ -139,10 +139,10 @@ class ParcelService {
             .map(
               (json) => Parcel(
                 id: json['id'],
-                name: json['name'],
-                area: (json['area'] as num).toDouble(),
-                cropType: json['crop_type'],
-                location: json['location'],
+                name: json['name'] ?? 'Parcelle sans nom',
+                area: (json['area'] as num?)?.toDouble() ?? 0.0,
+                cropType: json['crop_type'] ?? 'Inconnu',
+                location: json['location'] ?? 'Localisation inconnue',
                 soilType: json['soil_type'],
                 plantingDate: json['planting_date'] != null
                     ? DateTime.parse(json['planting_date'])
@@ -151,7 +151,7 @@ class ParcelService {
                     ? DateTime.parse(json['expected_harvest_date'])
                     : null,
                 notes: json['notes'],
-                status: json['status'],
+                status: json['status'] ?? 'active',
                 latitude: json['latitude'] != null
                     ? (json['latitude'] as num).toDouble()
                     : null,

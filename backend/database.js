@@ -30,6 +30,11 @@ class Database {
         email_verification_expires DATETIME,
         reset_password_token TEXT,
         reset_password_expires DATETIME,
+        phone TEXT,
+        region TEXT,
+        cultures TEXT,
+        notifications_enabled BOOLEAN DEFAULT 1,
+        profile_image TEXT,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
       )
@@ -53,7 +58,7 @@ class Database {
           console.error('Error creating users table:', err);
         } else {
           console.log('Users table ready');
-          // Ensure legacy databases get the `role` column if missing
+          // Ensure legacy databases get the `role` and profile columns if missing
           this.db.all("PRAGMA table_info('users')", (pragErr, rows) => {
             if (pragErr) {
               console.error('Error checking users table schema:', pragErr);
@@ -72,6 +77,31 @@ class Database {
                   });
                 }
               });
+            }
+
+            const hasPhone = rows.some((col) => col.name === 'phone');
+            if (!hasPhone) {
+              this.db.run("ALTER TABLE users ADD COLUMN phone TEXT", () => console.log('Added missing phone column to users table'));
+            }
+            
+            const hasRegion = rows.some((col) => col.name === 'region');
+            if (!hasRegion) {
+              this.db.run("ALTER TABLE users ADD COLUMN region TEXT", () => console.log('Added missing region column to users table'));
+            }
+            
+            const hasCultures = rows.some((col) => col.name === 'cultures');
+            if (!hasCultures) {
+              this.db.run("ALTER TABLE users ADD COLUMN cultures TEXT", () => console.log('Added missing cultures column to users table'));
+            }
+
+            const hasNotificationsEnabled = rows.some((col) => col.name === 'notifications_enabled');
+            if (!hasNotificationsEnabled) {
+              this.db.run("ALTER TABLE users ADD COLUMN notifications_enabled BOOLEAN DEFAULT 1", () => console.log('Added missing notifications_enabled column to users table'));
+            }
+            
+            const hasProfileImage = rows.some((col) => col.name === 'profile_image');
+            if (!hasProfileImage) {
+              this.db.run("ALTER TABLE users ADD COLUMN profile_image TEXT", () => console.log('Added missing profile_image column to users table'));
             }
           });
         }
@@ -159,6 +189,33 @@ class Database {
         if (err) reject({ error: err.message });
         else resolve(row);
       });
+    });
+  }
+
+  async updateProfile(id, profile) {
+    return new Promise((resolve, reject) => {
+      const query = `
+        UPDATE users
+        SET nom = ?, phone = ?, region = ?, cultures = ?, notifications_enabled = ?, profile_image = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+      `;
+      const culturesStr = Array.isArray(profile.cultures) ? JSON.stringify(profile.cultures) : profile.cultures;
+      this.db.run(
+        query,
+        [
+          profile.nom,
+          profile.phone,
+          profile.region,
+          culturesStr,
+          profile.notificationsEnabled ? 1 : 0,
+          profile.profileImage,
+          id
+        ],
+        function (err) {
+          if (err) reject({ error: err.message });
+          else resolve(this.changes > 0);
+        }
+      );
     });
   }
 

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/api_service.dart';
 import '../services/language_service.dart';
 import '../services/parcel_service.dart';
 import '../services/user_storage_service.dart';
@@ -40,20 +41,76 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _loadUserData() async {
     final parcelService = await ParcelService.getInstance();
-    final userData = await UserStorageService.getUserData();
     final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('token');
+
+    Map<String, dynamic>? serverData;
+
+    if (token != null) {
+      try {
+        final profileData = await ApiService.getProfile(token);
+        if (!profileData.containsKey('error')) {
+          serverData = profileData;
+          await prefs.setString('userName', profileData['nom'] ?? '');
+          await prefs.setString('userPhone', profileData['phone'] ?? '');
+          await prefs.setString('location', profileData['region'] ?? '');
+          if (profileData['cultures'] != null) {
+            await prefs.setStringList(
+              'followedCrops',
+              List<String>.from(profileData['cultures']),
+            );
+          }
+          await prefs.setBool(
+            'notificationsEnabled',
+            profileData['notificationsEnabled'] ?? true,
+          );
+          if (profileData['profileImage'] != null &&
+              profileData['profileImage'].toString().isNotEmpty) {
+            await prefs.setString(
+              'userProfileImage',
+              profileData['profileImage'],
+            );
+          }
+        }
+      } catch (e) {
+        print('Erreur lors du chargement du profil depuis le serveur: $e');
+      }
+    }
+
+    final userData = await UserStorageService.getUserData();
     if (!mounted) return;
     setState(() {
-      _userName = userData?['userName'] ?? 'Jean Rabe';
-      _userEmail = userData?['userEmail'] ?? 'jean.rabe@email.mg';
-      final imageString = prefs.getString('userProfileImage');
-      _profileImageBytes = imageString != null
+      _userName = serverData?['nom'] ?? userData?['userName'] ?? 'Jean Rabe';
+      _userEmail =
+          serverData?['email'] ??
+          userData?['userEmail'] ??
+          'jean.rabe@email.mg';
+
+      String? imageString = serverData?['profileImage'];
+      if (imageString == null || imageString.isEmpty) {
+        imageString = prefs.getString('userProfileImage');
+      }
+
+      _profileImageBytes = (imageString != null && imageString.isNotEmpty)
           ? base64Decode(imageString)
           : null;
-      _notificationsEnabled = prefs.getBool('notificationsEnabled') ?? true;
-      _region = prefs.getString('location') ?? 'Antananarivo';
-      _phoneNumber = prefs.getString('userPhone') ?? '';
-      _cultures = prefs.getStringList('followedCrops') ?? [];
+
+      _notificationsEnabled =
+          serverData?['notificationsEnabled'] ??
+          prefs.getBool('notificationsEnabled') ??
+          true;
+      _region =
+          serverData?['region'] ??
+          prefs.getString('location') ??
+          'Antananarivo';
+      _phoneNumber = serverData?['phone'] ?? prefs.getString('userPhone') ?? '';
+
+      if (serverData?['cultures'] != null) {
+        _cultures = List<String>.from(serverData!['cultures']);
+      } else {
+        _cultures = prefs.getStringList('followedCrops') ?? [];
+      }
+
       _parcelCount = parcelService.parcels.isEmpty
           ? 4
           : parcelService.parcels.length;
@@ -63,6 +120,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _saveNotifications(bool enabled) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('notificationsEnabled', enabled);
+    final token = prefs.getString('token');
+    if (token != null) {
+      try {
+        await ApiService.updateProfile(
+          token: token,
+          notificationsEnabled: enabled,
+        );
+      } catch (e) {
+        print('Erreur sauvegarde notifications: $e');
+      }
+    }
     if (!mounted) return;
     setState(() => _notificationsEnabled = enabled);
   }
@@ -70,20 +138,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _saveRegion(String region) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('location', region);
+    final token = prefs.getString('token');
+    if (token != null) {
+      try {
+        await ApiService.updateProfile(token: token, region: region);
+      } catch (e) {
+        print('Erreur sauvegarde region: $e');
+      }
+    }
     if (!mounted) return;
     setState(() => _region = region);
-  }
-
-  Future<void> _savePhoneNumber(String phone) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('userPhone', phone);
-    if (!mounted) return;
-    setState(() => _phoneNumber = phone);
   }
 
   Future<void> _saveCultures(List<String> cultures) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList('followedCrops', cultures);
+    final token = prefs.getString('token');
+    if (token != null) {
+      try {
+        await ApiService.updateProfile(token: token, cultures: cultures);
+      } catch (e) {
+        print('Erreur sauvegarde cultures: $e');
+      }
+    }
     if (!mounted) return;
     setState(() => _cultures = cultures);
   }
@@ -105,7 +182,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (xfile == null) return;
       final bytes = await xfile.readAsBytes();
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('userProfileImage', base64Encode(bytes));
+      final imageBase64 = base64Encode(bytes);
+      await prefs.setString('userProfileImage', imageBase64);
+      final token = prefs.getString('token');
+      if (token != null) {
+        try {
+          await ApiService.updateProfile(
+            token: token,
+            profileImage: imageBase64,
+          );
+        } catch (e) {
+          print('Erreur sauvegarde image: $e');
+        }
+      }
       if (!mounted) return;
       setState(() => _profileImageBytes = bytes);
     } catch (_) {
@@ -410,6 +499,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           _buildDivider(),
           _buildSettingTile(
+            icon: Icons.language_rounded,
+            title: languageService.getText('langue'),
+            onTap: _showLanguagePicker,
+          ),
+          _buildDivider(),
+          _buildSettingTile(
             icon: Icons.help_outline_rounded,
             title: languageService.getText('aide'),
             onTap: _showAbout,
@@ -682,10 +777,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ElevatedButton(
             onPressed: () async {
               final prefs = await SharedPreferences.getInstance();
-              await prefs.setString('userName', nameController.text.trim());
-              await prefs.setString('userEmail', emailController.text.trim());
-              await prefs.setString('userPhone', phoneController.text.trim());
+              final nom = nameController.text.trim();
+              final email = emailController.text.trim();
+              final phone = phoneController.text.trim();
+              await prefs.setString('userName', nom);
+              await prefs.setString('userEmail', email);
+              await prefs.setString('userPhone', phone);
               await prefs.setBool('profileCompleted', true);
+
+              final token = prefs.getString('token');
+              if (token != null) {
+                try {
+                  await ApiService.updateProfile(
+                    token: token,
+                    nom: nom,
+                    phone: phone,
+                  );
+                } catch (e) {
+                  print('Erreur sauvegarde profil: $e');
+                }
+              }
+
               if (!context.mounted) return;
               Navigator.pop(context);
               _loadUserData();
@@ -860,6 +972,61 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Text(languageService.getText('fermer')),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showLanguagePicker() async {
+    final languageService = Provider.of<LanguageService>(
+      context,
+      listen: false,
+    );
+
+    final languages = {'fr': 'Français', 'mg': 'Malagasy', 'en': 'English'};
+
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Text(
+                languageService.getText('langue'),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+            ...languages.entries.map((entry) {
+              final isSelected =
+                  languageService.currentLocale.languageCode == entry.key;
+              return ListTile(
+                leading: Icon(
+                  isSelected
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  color: isSelected
+                      ? AppColors.primary
+                      : AppColors.textSecondary,
+                ),
+                title: Text(entry.value),
+                onTap: () async {
+                  await languageService.setLanguage(entry.key);
+                  if (context.mounted) {
+                    Navigator.pop(context);
+                  }
+                },
+              );
+            }).toList(),
+          ],
+        ),
       ),
     );
   }

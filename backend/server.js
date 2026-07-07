@@ -13,7 +13,8 @@ const JWT_SECRET = process.env.JWT_SECRET || 'your_jwt_secret_key_here';
 
 // Middleware
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Initialize services
 const db = Database;
@@ -582,15 +583,63 @@ app.get('/api/user/profile', async (req, res) => {
     if (!user) {
       return res.status(404).json({ error: 'Utilisateur non trouvé' });
     }
+    
+    let cultures = [];
+    try {
+      if (user.cultures) {
+        cultures = JSON.parse(user.cultures);
+      }
+    } catch (e) {}
 
     res.json({
       id: user.id,
       nom: user.nom,
       email: user.email,
       emailVerifie: user.email_verifie,
+      phone: user.phone || '',
+      region: user.region || '',
+      cultures: cultures,
+      notificationsEnabled: user.notifications_enabled == 1,
+      profileImage: user.profile_image || ''
     });
   } catch (error) {
     res.status(401).json({ error: 'Token invalide' });
+  }
+});
+
+// Update user profile
+app.put('/api/user/profile', async (req, res) => {
+  try {
+    const token = req.headers.authorization?.replace('Bearer ', '');
+    if (!token) {
+      return res.status(401).json({ error: 'Token manquant' });
+    }
+
+    const decoded = jwt.verify(token, JWT_SECRET);
+    const user = await db.findUserByEmail(decoded.email);
+
+    if (!user) {
+      return res.status(404).json({ error: 'Utilisateur non trouvé' });
+    }
+
+    const { nom, phone, region, cultures, notificationsEnabled, profileImage } = req.body;
+    
+    await db.updateProfile(user.id, {
+      nom: nom || user.nom,
+      phone: phone !== undefined ? phone : user.phone,
+      region: region !== undefined ? region : user.region,
+      cultures: cultures !== undefined ? cultures : user.cultures,
+      notificationsEnabled: notificationsEnabled !== undefined ? notificationsEnabled : (user.notifications_enabled == 1),
+      profileImage: profileImage !== undefined ? profileImage : user.profile_image
+    });
+
+    res.json({ message: 'Profil mis à jour avec succès' });
+  } catch (error) {
+    if (error.name === 'JsonWebTokenError') {
+      return res.status(401).json({ error: 'Token invalide' });
+    }
+    console.error('Update profile error:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
   }
 });
 

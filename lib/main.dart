@@ -8,12 +8,15 @@ import 'screens/admin_dashboard_screen.dart';
 import 'screens/home_screen.dart';
 import 'services/admin_storage_service.dart';
 import 'services/language_service.dart';
+import 'services/localization_fallback_delegate.dart';
 import 'services/user_storage_service.dart';
 import 'theme/app_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('fr_FR', null);
+  await initializeDateFormatting('en_US', null);
+  await initializeDateFormatting('mg_MG', null);
   final languageService = LanguageService();
   await languageService.loadLanguage();
   runApp(
@@ -21,48 +24,8 @@ void main() async {
   );
 }
 
-class MyApp extends StatefulWidget {
+class MyApp extends StatelessWidget {
   const MyApp({super.key});
-
-  @override
-  State<MyApp> createState() => _MyAppState();
-}
-
-class _MyAppState extends State<MyApp> {
-  Locale _locale = const Locale('fr');
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final languageService = Provider.of<LanguageService>(context);
-    _locale = _resolveLocale(languageService.currentLocale);
-    languageService.addListener(_onLanguageChanged);
-  }
-
-  Locale _resolveLocale(Locale locale) {
-    return locale;
-  }
-
-  void _onLanguageChanged() {
-    final languageService = Provider.of<LanguageService>(
-      context,
-      listen: false,
-    );
-    if (mounted) {
-      setState(() {
-        _locale = _resolveLocale(languageService.currentLocale);
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    Provider.of<LanguageService>(
-      context,
-      listen: false,
-    ).removeListener(_onLanguageChanged);
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -71,10 +34,13 @@ class _MyAppState extends State<MyApp> {
       title: languageService.getText('appTitle'),
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      locale: _locale,
+      // Utiliser systemLocale pour Flutter (Material/Widgets/Cupertino)
+      // et currentLocale pour AppLocalizations (nos traductions personnalisées)
+      locale: languageService.systemLocale,
       supportedLocales: const [Locale('fr'), Locale('en'), Locale('mg')],
       localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
         AppLocalizations.delegate,
+        SystemLocalizationsFallbackDelegate(),
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
@@ -102,37 +68,37 @@ class _SplashScreenState extends State<SplashScreen> {
     final isAdminLoggedIn = await AdminStorageService.isAdminLoggedIn();
     final isUserLoggedIn = await UserStorageService.isUserLoggedIn();
 
-    if (mounted) {
-      if (isAdminLoggedIn) {
-        // Admin est déjà connecté, rediriger vers le dashboard
-        final adminData = await AdminStorageService.getAdminData();
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => AdminDashboardScreen(
-              adminData: {
-                'id': 1,
-                'nom': adminData?['nom'] ?? 'AVOTRA',
-                'email': adminData?['email'] ?? 'avotra0403@gmail.com',
-                'role': adminData?['role'] ?? 'super_admin',
-              },
-              token: 'admin_token',
-            ),
+    if (!mounted) return;
+
+    if (isAdminLoggedIn) {
+      final adminData = await AdminStorageService.getAdminData();
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => AdminDashboardScreen(
+            adminData: {
+              'id': 1,
+              'nom': adminData?['nom'] ?? 'AVOTRA',
+              'email': adminData?['email'] ?? 'avotra0403@gmail.com',
+              'role': adminData?['role'] ?? 'super_admin',
+            },
+            token: 'admin_token',
           ),
-        );
-      } else if (isUserLoggedIn) {
-        // Utilisateur déjà connecté, rediriger vers HomeScreen
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const HomeScreen()),
-        );
-      } else {
-        // Pas de session, aller à l'écran de connexion
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const LoginScreen()),
-        );
-      }
+        ),
+      );
+    } else if (isUserLoggedIn) {
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const HomeScreen()),
+      );
+    } else {
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+      );
     }
   }
 

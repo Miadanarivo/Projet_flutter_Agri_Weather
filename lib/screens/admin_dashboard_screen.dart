@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
@@ -34,158 +34,162 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   bool _showCropHealthLayer = false;
   bool _showAllRegions = false;
   AdminStats? _stats;
+  List<dynamic> _users = [];
+  bool _isLoadingUsers = true;
+  List<dynamic> _advices = [];
+  bool _isLoadingAdvices = true;
   final List<Map<String, String>> _liveRegions = [
     {
       'name': 'Analamanga',
       'status': 'Stable',
-      'temp': '24°C',
+      'temp': '24�C',
       'humidity': '68%',
       'description': 'Partly cloudy, no immediate risks.',
     },
     {
       'name': 'Vakinankaratra',
       'status': 'Monitor',
-      'temp': '25°C',
+      'temp': '25�C',
       'humidity': '72%',
       'description': 'Cloudy with showers near Antsirabe.',
     },
     {
       'name': 'Itasy',
       'status': 'Warning',
-      'temp': '22°C',
+      'temp': '22�C',
       'humidity': '80%',
       'description': 'Heavy rain expected around lakes and lowlands.',
     },
     {
       'name': 'Bongolava',
       'status': 'Stable',
-      'temp': '23°C',
+      'temp': '23�C',
       'humidity': '65%',
       'description': 'Mild weather, good conditions for planting.',
     },
     {
       'name': 'Alaotra-Mangoro',
       'status': 'Critical',
-      'temp': '28°C',
+      'temp': '28�C',
       'humidity': '92%',
       'description': 'Flood risk on rice plains, monitor river levels.',
     },
     {
       'name': 'Analanjirofo',
       'status': 'Warning',
-      'temp': '27°C',
+      'temp': '27�C',
       'humidity': '89%',
       'description': 'Storms possible on coastal areas.',
     },
     {
       'name': 'Atsinanana',
       'status': 'Critical',
-      'temp': '29°C',
+      'temp': '29�C',
       'humidity': '95%',
       'description': 'Tropical depression approaching. High flood risk.',
     },
     {
       'name': 'Sava',
       'status': 'Monitor',
-      'temp': '31°C',
+      'temp': '31�C',
       'humidity': '12mm',
       'description': 'Heatwave expected next 48 hours. Irrigation advice sent.',
     },
     {
       'name': 'Diana',
       'status': 'Stable',
-      'temp': '26°C',
+      'temp': '26�C',
       'humidity': '70%',
       'description': 'Clear skies with warm coastal conditions.',
     },
     {
       'name': 'Sofia',
       'status': 'Stable',
-      'temp': '22°C',
+      'temp': '22�C',
       'humidity': '73%',
       'description': 'Calm conditions across north-west plains.',
     },
     {
       'name': 'Melaky',
       'status': 'Warning',
-      'temp': '30°C',
+      'temp': '30�C',
       'humidity': '55%',
       'description': 'Dry winds raising fire risk in western areas.',
     },
     {
       'name': 'Menabe',
       'status': 'Stable',
-      'temp': '28°C',
+      'temp': '28�C',
       'humidity': '66%',
       'description': 'Good conditions for the next harvest.',
     },
     {
       'name': 'Betsiboka',
       'status': 'Monitor',
-      'temp': '24°C',
+      'temp': '24�C',
       'humidity': '75%',
       'description': 'Light rain and possible flooding near rivers.',
     },
     {
       'name': 'Amoron\'i Mania',
       'status': 'Stable',
-      'temp': '23°C',
+      'temp': '23�C',
       'humidity': '68%',
       'description': 'Moderate temperature, good planting window.',
     },
     {
       'name': 'Haute Matsiatra',
       'status': 'Warning',
-      'temp': '21°C',
+      'temp': '21�C',
       'humidity': '70%',
       'description': 'Cooler nights and scattered rain showers.',
     },
     {
       'name': 'Ihorombe',
       'status': 'Critical',
-      'temp': '32°C',
+      'temp': '32�C',
       'humidity': '40%',
       'description': 'Extended dryness, monitor pasture conditions.',
     },
     {
       'name': 'Atsimo-Andrefana',
       'status': 'Warning',
-      'temp': '33°C',
+      'temp': '33�C',
       'humidity': '38%',
       'description': 'Hot and dry, risk of drought stress.',
     },
     {
       'name': 'Androy',
       'status': 'Critical',
-      'temp': '34°C',
+      'temp': '34�C',
       'humidity': '30%',
       'description': 'Extreme heat and water shortage alerts active.',
     },
     {
       'name': 'Anosy',
       'status': 'Warning',
-      'temp': '29°C',
+      'temp': '29�C',
       'humidity': '60%',
       'description': 'Severe weather risk near the coast.',
     },
     {
       'name': 'Atsimo-Atsinanana',
       'status': 'Stable',
-      'temp': '27°C',
+      'temp': '27�C',
       'humidity': '78%',
       'description': 'Humid but manageable conditions for crops.',
     },
     {
       'name': 'Vatovavy-Fitovinany',
       'status': 'Monitor',
-      'temp': '26°C',
+      'temp': '26�C',
       'humidity': '82%',
       'description': 'Possible river swelling after heavy rain.',
     },
     {
       'name': 'Atsinanana',
       'status': 'Critical',
-      'temp': '29°C',
+      'temp': '29�C',
       'humidity': '95%',
       'description': 'Tropical depression approaching. High flood risk.',
     },
@@ -195,6 +199,28 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   void initState() {
     super.initState();
     _loadAdminStats();
+    _loadUsers();
+    _loadAdvices();
+  }
+
+  Future<void> _loadUsers() async {
+    final users = await AdminService.getAllUsers(widget.token);
+    if (mounted) {
+      setState(() {
+        _users = users;
+        _isLoadingUsers = false;
+      });
+    }
+  }
+
+  Future<void> _loadAdvices() async {
+    final advices = await AdminService.getAdvices();
+    if (mounted) {
+      setState(() {
+        _advices = advices;
+        _isLoadingAdvices = false;
+      });
+    }
   }
 
   @override
@@ -215,7 +241,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   void _dispatchAlert() {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Alerte envoyée pour $_selectedRegion ($_severity)'),
+        content: Text('Alerte envoy�e pour $_selectedRegion ($_severity)'),
         backgroundColor: AppColors.primary,
       ),
     );
@@ -537,18 +563,33 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _buildUsersPanel(LanguageService languageService) {
+    final totalUsers = _users.length;
+    final admins = _users
+        .where(
+          (u) =>
+              u['role'] == 'admin' ||
+              u['role'] == 'super_admin' ||
+              u['role'] == 'moderator',
+        )
+        .length;
+    final pending = _users
+        .where(
+          (u) =>
+              u['email_verifie'] == 0 ||
+              u['email_verifie'] == false ||
+              u['email_verifie'] == null,
+        )
+        .length;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildStatsGrid(
           title: languageService.getText('userMetrics'),
           stats: {
-            languageService.getText('totalUsers'):
-                _stats?.totalUsers.toString() ?? '1280',
-            languageService.getText('admins'):
-                _stats?.totalAdmins.toString() ?? '12',
-            languageService.getText('pendingRequests'):
-                _stats?.pendingRequests.toString() ?? '8',
+            languageService.getText('totalUsers'): totalUsers.toString(),
+            languageService.getText('admins'): admins.toString(),
+            languageService.getText('pendingRequests'): pending.toString(),
           },
         ),
         const SizedBox(height: 18),
@@ -589,15 +630,35 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _buildContentPanel(LanguageService languageService) {
+    if (_isLoadingAdvices) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    final articles = _advices
+        .where(
+          (a) =>
+              a['type']?.toString().toLowerCase() != 'alerte' &&
+              a['type']?.toString().toLowerCase() != 'urgent',
+        )
+        .length;
+    final urgentAlerts = _advices
+        .where(
+          (a) =>
+              a['type']?.toString().toLowerCase() == 'alerte' ||
+              a['type']?.toString().toLowerCase() == 'urgent',
+        )
+        .length;
+    final drafts = 0; // Assuming no draft status in current model
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildStatsGrid(
           title: languageService.getText('contentSummary'),
           stats: {
-            languageService.getText('articles'): '124',
-            languageService.getText('urgentAlerts'): '3',
-            languageService.getText('drafts'): '15',
+            languageService.getText('articles'): articles.toString(),
+            languageService.getText('urgentAlerts'): urgentAlerts.toString(),
+            languageService.getText('drafts'): drafts.toString(),
           },
         ),
         const SizedBox(height: 18),
@@ -730,11 +791,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _buildUserList(LanguageService languageService) {
-    final users = [
-      {'name': 'Miora', 'role': 'Editor', 'status': 'Active'},
-      {'name': 'Rasoa', 'role': 'Analyst', 'status': 'Pending'},
-      {'name': 'Andry', 'role': 'Admin', 'status': 'Active'},
-    ];
+    if (_isLoadingUsers) {
+      return Container(
+        padding: const EdgeInsets.all(18),
+        decoration: AppTheme.cardDecoration(),
+        child: const Center(child: CircularProgressIndicator()),
+      );
+    }
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: AppTheme.cardDecoration(),
@@ -743,57 +806,66 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         children: [
           Text(
             languageService.getText('userAccounts'),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
-          ...users.map((user) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        user['name']!,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+          if (_users.isEmpty)
+            const Text('Aucun utilisateur trouv�.')
+          else
+            ..._users.map((user) {
+              final nom = user['nom']?.toString() ?? 'Inconnu';
+              final role = 'User'; // Assuming default role or fetch from data
+              final emailVerifie =
+                  user['email_verifie'] == 1 || user['email_verifie'] == true;
+              final status = emailVerifie ? 'Active' : 'Pending';
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          nom,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        Text(
+                          user['email']?.toString() ?? '',
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
                       ),
-                      Text(
-                        user['role']!,
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
+                      decoration: BoxDecoration(
+                        color: status == 'Active'
+                            ? AppColors.success.withOpacity(0.12)
+                            : AppColors.warning.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        status,
+                        style: TextStyle(
+                          color: status == 'Active'
+                              ? AppColors.success
+                              : AppColors.warning,
                           fontSize: 12,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                    ],
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
                     ),
-                    decoration: BoxDecoration(
-                      color: user['status'] == 'Active'
-                          ? AppColors.success.withOpacity(0.12)
-                          : AppColors.warning.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      user['status']!,
-                      style: TextStyle(
-                        color: user['status'] == 'Active'
-                            ? AppColors.success
-                            : AppColors.warning,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }).toList(),
+                  ],
+                ),
+              );
+            }).toList(),
         ],
       ),
     );
@@ -858,29 +930,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _buildContentCards(LanguageService languageService) {
-    final cards = [
-      {
-        'title': languageService.getText('satelliteAlert'),
-        'status': languageService.getText('urgent'),
-        'subtitle': languageService.getText('riceProtection'),
-        'date': languageService.getText('oct12'),
-      },
-      {
-        'title': languageService.getText('vanillaHarvest'),
-        'status': languageService.getText('economy'),
-        'subtitle': languageService.getText('marketOptimization'),
-        'date': languageService.getText('jan05'),
-      },
-      {
-        'title': languageService.getText('plantingCalendar'),
-        'status': languageService.getText('info'),
-        'subtitle': languageService.getText('clove2024'),
-        'date': languageService.getText('dec31'),
-      },
-    ];
+    if (_advices.isEmpty) {
+      return const Center(child: Text('Aucun contenu disponible.'));
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: cards.map((card) {
+      children: _advices.map((advice) {
+        final title = advice['title']?.toString() ?? 'Sans titre';
+        final message = advice['message']?.toString() ?? '';
+        final type = advice['type']?.toString() ?? 'Info';
+        final date = advice['createdAt'] != null
+            ? advice['createdAt'].toString().split('T').first
+            : '';
+
         return Container(
           margin: const EdgeInsets.only(bottom: 14),
           padding: const EdgeInsets.all(16),
@@ -905,12 +968,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      card['title']!,
+                      title,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      card['subtitle']!,
+                      message,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: AppColors.textSecondary,
                         fontSize: 12,
@@ -919,22 +984,46 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  card['status']!,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color:
+                          type.toLowerCase() == 'alerte' ||
+                              type.toLowerCase() == 'urgent'
+                          ? AppColors.alertes.withOpacity(0.12)
+                          : AppColors.primary.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      type,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color:
+                            type.toLowerCase() == 'alerte' ||
+                                type.toLowerCase() == 'urgent'
+                            ? AppColors.alertes
+                            : AppColors.primary,
+                      ),
+                    ),
                   ),
-                ),
+                  if (date.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      date,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ],
           ),
